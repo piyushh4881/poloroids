@@ -38,13 +38,29 @@ footer a{color:var(--paper);font-weight:700;overflow-wrap:anywhere}
 @media(max-width:800px){aside{border-left:0;border-top:4px solid var(--ink)}}
 @page{size:A4 landscape;margin:0}
 @media print{body{display:block!important;margin:0;height:auto;background:#fff}body>*{display:none!important}#printimg{display:block!important;width:297mm;height:209.8mm}}
+#bar{display:contents}#card{display:none}
+@media screen and (max-width:800px){
+body{display:block;height:auto}
+header{display:block;padding:8px}h1{font-size:24px}header p{font-size:12px;margin:6px 0!important}
+#bar{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+#bar button{padding:4px;min-height:44px;font-size:13px;box-shadow:2px 2px 0 var(--ink)}
+main{display:block;height:auto;container-type:normal;padding:14px}
+#board{width:100%;height:auto;touch-action:manipulation;box-shadow:4px 4px 0 var(--ink)}
+#card{display:block;width:min(78vw,340px);margin:16px auto 0}
+#big{display:block;width:100%;outline:3px solid var(--ink)}
+#nav{display:flex;justify-content:space-between;align-items:center;margin-top:12px}
+#nav button,aside button{min-height:44px}
+aside select,aside input,aside textarea{font-size:16px;min-height:44px}
+aside label>*{width:58%}textarea{width:100%}}
 </style></head><body>
 <header>
 <h1>Memory Card</h1>
 <p style="flex-basis:100%;margin:0">Made for printing your own Polaroids at a print shop. Print on A4 colour paper, glossy or matte (glossy recommended), cut them out and use them as you like. I keep mine as my back cover.</p>
-<button data-a="many">Upload photos</button><button data-a="one">Replace selected</button><button data-a="remove">Remove photo</button><button data-a="clear">Clear photos</button><button data-a="reset">Reset board</button><button data-a="undo">Undo</button><button data-a="redo">Redo</button><button data-a="png">PNG</button><button data-a="jpg">JPG</button><button data-a="pdf">PDF</button><button data-a="print">Print preview</button>
+<div id="bar"><button data-a="many">Upload photos</button><button data-a="one">Replace selected</button><button data-a="remove">Remove photo</button><button data-a="clear">Clear photos</button><button data-a="reset">Reset board</button><button data-a="undo">Undo</button><button data-a="redo">Redo</button><button data-a="png">PNG</button><button data-a="jpg">JPG</button><button data-a="pdf">PDF</button><button data-a="print">Print preview</button></div>
 </header>
-<main><canvas id="board" width="1754" height="1240" aria-label="A4 landscape board with 8 Polaroids"></canvas></main>
+<main><canvas id="board" width="1754" height="1240" aria-label="A4 landscape board with 8 Polaroids"></canvas>
+<div id="card"><canvas id="big" width="690" height="960" aria-label="Selected Polaroid"></canvas>
+<div id="nav"><button data-a="prev">Previous</button><span id="num"></span><button data-a="next">Next</button></div></div></main>
 <aside>
 <strong id="which"></strong>
 <h2>Photo</h2>
@@ -85,8 +101,8 @@ const pos=i=>({x:M+(i%4)*(W+G),y:M+(i>>2)*(H+G)});
 
 function img(id){if(!cache[id]){const im=new Image();im.onload=draw;im.src=images[id];cache[id]=im}return cache[id]}
 function wrap(c,text,max){const out=[];for(const para of text.split('\n')){let line='';for(const word of para.split(' ')){const t=line?line+' '+word:word;if(c.measureText(t).width<=max){line=t;continue}if(line)out.push(line);line='';for(const ch of word){if(c.measureText(line+ch).width>max){out.push(line);line=''}line+=ch}}out.push(line)}return out}
-function paint(c,k,ui){
-  c.setTransform(k,0,0,k,0,0);c.fillStyle=S.bg;c.fillRect(0,0,297,210);
+function paint(c,k,ui,ox=0,oy=0){
+  c.setTransform(k,0,0,k,-ox*k,-oy*k);c.fillStyle=S.bg;c.fillRect(0,0,297,210);
   c.imageSmoothingQuality='high';
   S.f.forEach((f,i)=>{
     const {x,y}=pos(i),pw=W-2*B;
@@ -106,7 +122,9 @@ function paint(c,k,ui){
     if(ui&&(i==sel||i==over)){c.strokeStyle='#1769e0';c.lineWidth=i==over?1.6:.8;c.strokeRect(x-1,y-1,W+2,H+2)}
   });
 }
-function draw(){paint(cv.getContext('2d'),cv.width/297,true)}
+const big=$('big');
+function draw(){paint(cv.getContext('2d'),cv.width/297,true);const p=pos(sel);paint(big.getContext('2d'),big.width/(W+4),true,p.x-2,p.y-2);
+  big.style.touchAction=S.f[sel].img?'none':'manipulation';$('num').textContent=`${sel+1} of 8`}
 function sync(){const f=S.f[sel];$('which').textContent=`Polaroid ${sel+1} of 8`;[...STYLE,...PHOTO,'text'].forEach(k=>$(k).value=f[k]);$('bg').value=S.bg;draw()}
 function save(){clearTimeout(timer);timer=setTimeout(()=>{if(!db)return;const used={};S.f.forEach(f=>f.img&&(used[f.img]=images[f.img]));
   const t=db.transaction('p','readwrite');t.objectStore('p').put({S,images:used},1);
@@ -130,18 +148,19 @@ let target=null;
 function pick(many){target=many?null:sel;$('file').multiple=many;$('file').value='';$('file').click()}
 $('file').onchange=e=>add(e.target.files,target);
 
-function hit(e){const r=cv.getBoundingClientRect(),mx=(e.clientX-r.left)/r.width*297,my=(e.clientY-r.top)/r.height*210;
+function hit(e){const one=e.target===big,r=(one?big:cv).getBoundingClientRect(),p=pos(sel),
+  mx=one?p.x-2+(e.clientX-r.left)/r.width*(W+4):(e.clientX-r.left)/r.width*297,my=one?p.y-2+(e.clientY-r.top)/r.height*(H+4):(e.clientY-r.top)/r.height*210;
   const i=S.f.findIndex((_,i)=>{const p=pos(i);return mx>=p.x&&mx<=p.x+W&&my>=p.y&&my<=p.y+H});
   return{i,mx,my,photo:i>=0&&my<pos(i).y+B+PH}}
 let drag=null;
-cv.onpointerdown=e=>{const h=hit(e);if(h.i<0)return;sel=h.i;sync();drag={...h,fx:+S.f[sel].x,fy:+S.f[sel].y,moved:false};cv.setPointerCapture(e.pointerId)};
-cv.onpointermove=e=>{if(!drag||!drag.photo||!S.f[sel].img)return;const h=hit(e),f=S.f[sel],im=img(f.img),pw=W-2*B;
+cv.onpointerdown=big.onpointerdown=e=>{const h=hit(e);if(h.i<0)return;sel=h.i;sync();drag={...h,fx:+S.f[sel].x,fy:+S.f[sel].y,moved:false};e.target.setPointerCapture(e.pointerId)};
+cv.onpointermove=big.onpointermove=e=>{if(!drag||!drag.photo||!S.f[sel].img)return;const h=hit(e),f=S.f[sel],im=img(f.img),pw=W-2*B;
   const s=Math.max(pw/im.naturalWidth,PH/im.naturalHeight)*f.zoom,ox=im.naturalWidth*s-pw,oy=im.naturalHeight*s-PH,dx=h.mx-drag.mx,dy=h.my-drag.my;
   if(Math.hypot(dx,dy)>1)drag.moved=true;const clamp=v=>Math.max(-1,Math.min(1,v));
   if(ox>.01)f.x=clamp(drag.fx-2*dx/ox);if(oy>.01)f.y=clamp(drag.fy-2*dy/oy);sync()};
-cv.onpointercancel=()=>drag=null;
-cv.onpointerup=()=>{if(!drag)return;if(drag.photo&&!S.f[sel].img&&!drag.moved)pick(false);else if(!drag.photo)$('text').focus();drag=null;commit()};
-cv.ondblclick=e=>{if(hit(e).photo&&S.f[sel].img)pick(false)};
+cv.onpointercancel=big.onpointercancel=()=>drag=null;
+cv.onpointerup=big.onpointerup=()=>{if(!drag)return;if(drag.photo&&!S.f[sel].img&&!drag.moved)pick(false);else if(!drag.photo)$('text').focus();drag=null;commit()};
+cv.ondblclick=big.ondblclick=e=>{if(hit(e).photo&&S.f[sel].img)pick(false)};
 document.ondragover=e=>{e.preventDefault();over=e.target===cv?hit(e).i:-1;draw()};
 document.ondragleave=e=>{if(!e.relatedTarget){over=-1;draw()}};
 document.ondrop=e=>{e.preventDefault();const i=e.target===cv?hit(e).i:-1;over=-1;draw();if(i>=0){sel=i;add(e.dataTransfer.files,i)}};
@@ -152,6 +171,7 @@ const confirmAll=()=>new Promise(r=>{const d=$('ask');d.returnValue='';d.showMod
 function render(){const c=document.createElement('canvas');c.width=3508;c.height=2480;paint(c.getContext('2d'),3508/297,false);return c}
 function download(url,name){const a=document.createElement('a');a.href=url;a.download=name;a.click()}
 async function act(a){
+  if(a=='prev'||a=='next'){sel=(sel+(a=='next'?1:7))%8;return sync()}
   if(a=='many')pick(true);if(a=='one')pick(false);
   if(a=='remove')S.f[sel].img=null;
   if(a=='center')Object.assign(S.f[sel],{zoom:1,x:0,y:0});
