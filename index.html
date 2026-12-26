@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>A4 Polaroid Board — Piyush Raval</title>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;600;700&family=Inter:wght@400;500;600;700&family=Kalam:wght@300;400;700&family=Patrick+Hand&family=Shadows+Into+Light&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- html2canvas & jsPDF -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+  <style>
+    :root {
+      --board-bg: #e5e7eb;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Inter', sans-serif;
+      background-color: #f3f4f6;
+      color: #111827;
+      height: 100%;
+    }
+
+    /* A4 Landscape Board (297mm x 210mm => 1.41428:1) */
+    #a4-board {
+      width: 100%;
+      max-width: 1050px;
+      aspect-ratio: 297 / 210;
+      background-color: var(--board-bg);
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.14);
+      border: 1px solid rgba(0, 0, 0, 0.08);
+      padding: 3.4%;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      grid-template-rows: repeat(2, 1fr);
+      gap: 3%;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .polaroid {
+      background: #ffffff;
+      padding: 5.5% 5.5% 0 5.5%;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.09);
+      border: 2px solid transparent;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      min-height: 0;
+      min-width: 0;
+    }
+
+    .polaroid.selected {
+      border-color: #2563eb;
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2), 0 6px 16px rgba(0, 0, 0, 0.12);
+    }
+
+    .polaroid.drag-over {
+      border-color: #10b981;
+      background-color: #ecfdf5;
+    }
+
+    .photo-area {
+      flex: 1 1 auto;
+      width: 100%;
+      background-color: #f3f4f6;
+      position: relative;
+      overflow: hidden;
+      min-height: 0;
+    }
+
+    .photo-area img {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform-origin: center center;
+      user-select: none;
+      -webkit-user-drag: none;
+      pointer-events: none;
+      max-width: none;
+      max-height: none;
+    }
+
+    .photo-placeholder {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: #9ca3af;
+      font-size: 11px;
+      text-align: center;
+      padding: 8px;
+      gap: 4px;
+    }
+
+    .caption-area {
+      height: 22%;
+      min-height: 36px;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 4px 2px;
+      overflow: hidden;
+    }
+
+    .caption-input {
+      width: 100%;
+      max-height: 100%;
+      outline: none;
+      border: none;
+      background: transparent;
+      resize: none;
+      overflow: hidden;
+      text-align: center;
+      line-height: 1.15;
+      color: #1f2937;
+      font-family: 'Caveat', cursive;
+      font-size: 16px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .caption-input:focus {
+      background: rgba(37, 99, 235, 0.05);
+      border-radius: 3px;
+    }
+
+    .exporting .polaroid.selected {
+      border-color: transparent !important;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.09) !important;
+    }
+
+    .exporting .photo-placeholder {
+      display: none !important;
+    }
+
+    /* Strict Print Styles: A4 Landscape, Zero Margins, Zero UI Text */
+    @page {
+      size: A4 landscape;
+      margin: 0;
+    }
+
+    @media print {
+      html, body {
+        width: 297mm !important;
+        height: 210mm !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #ffffff !important;
+        overflow: hidden !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+
+      .no-print {
+        display: none !important;
+      }
+
+      #workspace {
+        padding: 0 !important;
+        margin: 0 !important;
+        display: block !important;
+        width: 297mm !important;
+        height: 210mm !important;
+        overflow: hidden !important;
+      }
+
+      #a4-board {
+        width: 297mm !important;
+        height: 210mm !important;
+        max-width: none !important;
+        border: none !important;
+        box-shadow: none !important;
+        margin: 0 !important;
+        padding: 10mm !important;
+        gap: 8mm !important;
+      }
+
+      .polaroid {
+        border: none !important;
+        box-shadow: 0 1mm 3mm rgba(0, 0, 0, 0.08) !important;
+      }
+
+      .photo-placeholder {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="flex flex-col min-h-screen">
+
+  <!-- Top Toolbar -->
+  <header class="no-print bg-white border-b border-gray-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 sticky top-0 z-20">
+    <div class="flex items-center gap-3">
+      <h1 class="text-sm font-bold tracking-tight text-gray-900">A4 Polaroid Board</h1>
+      <span class="text-xs text-gray-400">297 × 210 mm</span>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-1.5">
+      <button id="btn-upload-multi" class="px-2.5 py-1.5 text-xs font-medium bg-gray-900 text-white rounded hover:bg-gray-800">Upload Multiple</button>
+      <button id="btn-replace" class="px-2.5 py-1.5 text-xs font-medium bg-gray-100 text-gray-700 rounded hover:bg-gray-200">Replace Selected</button>
+      <button id="btn-clear-all" class="px-2.5 py-1.5 text-xs font-medium bg-red-50 text-red-600 rounded hover:bg-red-100">Clear All</button>
+
+      <div class="h-4 w-px bg-gray-200 mx-1"></div>
+
+      <button id="btn-undo" class="px-2.5 py-1.5 text-xs font-medium bg-gray-100 text-gray-700 rounded hover:bg-gray-200 disabled:opacity-40">Undo</button>
+      <button id="btn-redo" class="px-2.5 py-1.5 text-xs font-medium bg-gray-100 text-gray-700 rounded hover:bg-gray-200 disabled:opacity-40">Redo</button>
+
+      <div class="h-4 w-px bg-gray-200 mx-1"></div>
+
+      <button id="btn-export-png" class="px-2.5 py-1.5 text-xs font-medium bg-gray-100 text-gray-700 rounded hover:bg-gray-200">PNG</button>
+      <button id="btn-export-jpg" class="px-2.5 py-1.5 text-xs font-medium bg-gray-100 text-gray-700 rounded hover:bg-gray-200">JPG</button>
+      <button id="btn-export-pdf" class="px-2.5 py-1.5 text-xs font-medium bg-blue-600 text-white rounded hover:bg-blue-700">A4 PDF</button>
+      <button id="btn-print" class="px-2.5 py-1.5 text-xs font-medium bg-emerald-600 text-white rounded hover:bg-emerald-700">Print</button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <div class="flex flex-1 min-h-0 overflow-hidden">
+
+    <!-- Canvas Area -->
+    <main id="workspace" class="flex-1 flex flex-col items-center justify-center p-4 sm:p-6 overflow-auto">
+      <div id="a4-board"></div>
+
+      <!-- Credit Footer (hidden on print/export) -->
+      <footer class="no-print mt-4 text-xs text-gray-500 flex items-center gap-2">
+        <span>Built by <strong class="text-gray-800 font-semibold">Piyush Raval</strong></span>
+        <span>·</span>
+        <a href="https://github.com/piyushh4881" target="_blank" rel="noopener noreferrer" class="text-gray-700 hover:text-black underline underline-offset-2">@piyushh4881</a>
+      </footer>
+    </main>
+
+    <!-- Right Contextual Sidebar -->
+    <aside class="no-print w-72 bg-white border-l border-gray-200 p-4 overflow-y-auto flex flex-col gap-5 shrink-0">
+      <div>
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-gray-500">Selected Frame</h2>
+          <span id="selected-label" class="text-xs font-semibold text-blue-600">Frame #1</span>
+        </div>
+
+        <div class="space-y-2.5">
+          <div class="flex gap-2">
+            <button id="btn-frame-upload" class="flex-1 px-2.5 py-1.5 text-xs font-medium bg-gray-900 text-white rounded hover:bg-gray-800">Upload Photo</button>
+            <button id="btn-frame-remove" class="px-2.5 py-1.5 text-xs font-medium bg-red-50 text-red-600 rounded hover:bg-red-100">Remove</button>
+          </div>
+
+          <div>
+            <label class="flex justify-between text-xs text-gray-600 mb-1">
+              <span>Zoom</span>
+              <span id="val-zoom">100%</span>
+            </label>
+            <input id="ctrl-zoom" type="range" min="100" max="300" value="100" class="w-full accent-blue-600" />
+          </div>
+
+          <div>
+            <label class="flex justify-between text-xs text-gray-600 mb-1">
+              <span>Horizontal Position</span>
+              <span id="val-x">0px</span>
+            </label>
+            <input id="ctrl-x" type="range" min="-200" max="200" value="0" class="w-full accent-blue-600" />
+          </div>
+
+          <div>
+            <label class="flex justify-between text-xs text-gray-600 mb-1">
+              <span>Vertical Position</span>
+              <span id="val-y">0px</span>
+            </label>
+            <input id="ctrl-y" type="range" min="-200" max="200" value="0" class="w-full accent-blue-600" />
+          </div>
+
+          <button id="btn-reset-pos" class="w-full px-2.5 py-1.5 text-xs font-medium bg-gray-100 text-gray-700 rounded hover:bg-gray-200">Reset Photo Position</button>
+        </div>
+      </div>
+
+      <hr class="border-gray-200" />
+
+      <!-- Caption Controls -->
+      <div>
+        <h2 class="text-xs font-bold uppercase tracking-wider text-gray-500 mb-2">Caption Style</h2>
+
+        <div class="space-y-2.5">
+          <div>
+            <label class="block text-xs text-gray-600 mb-1">Font Family</label>
+            <select id="ctrl-font" class="w-full text-xs border border-gray-300 rounded px-2 py-1.5 bg-white">
+              <option value="'Caveat', cursive">Caveat</option>
+              <option value="'Patrick Hand', cursive">Patrick Hand</option>
+              <option value="'Kalam', cursive">Kalam</option>
+              <option value="'Shadows Into Light', cursive">Shadows Into Light</option>
+              <option value="'Inter', sans-serif">Inter (Clean Sans)</option>
+            </select>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-xs text-gray-600 mb-1">Font Size (px)</label>
+              <input id="ctrl-font-size" type="number" min="8" max="42" value="16" class="w-full text-xs border border-gray-300 rounded px-2 py-1.5" />
+            </div>
+            <div>
+              <label class="block text-xs text-gray-600 mb-1">Color</label>
+              <input id="ctrl-font-color" type="color" value="#1f2937" class="w-full h-8 border border-gray-300 rounded p-0.5 cursor-pointer" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-xs text-gray-600 mb-1">Line Height</label>
+              <input id="ctrl-line-height" type="number" step="0.05" min="0.8" max="2" value="1.15" class="w-full text-xs border border-gray-300 rounded px-2 py-1.5" />
+            </div>
+            <div>
+              <label class="block text-xs text-gray-600 mb-1">Offset Y (px)</label>
+              <input id="ctrl-caption-y" type="number" min="-20" max="20" value="0" class="w-full text-xs border border-gray-300 rounded px-2 py-1.5" />
+            </div>
+          </div>
+
+          <div class="flex items-center gap-1.5">
+            <button data-align="left" class="align-btn flex-1 py-1 text-xs border border-gray-300 rounded hover:bg-gray-100">Left</button>
+            <button data-align="center" class="align-btn flex-1 py-1 text-xs border border-gray-300 rounded hover:bg-gray-100">Center</button>
+            <button data-align="right" class="align-btn flex-1 py-1 text-xs border border-gray-300 rounded hover:bg-gray-100">Right</button>
+            <button id="btn-bold" class="px-2.5 py-1 text-xs font-bold border border-gray-300 rounded hover:bg-gray-100">B</button>
+            <button id="btn-italic" class="px-2.5 py-1 text-xs italic border border-gray-300 rounded hover:bg-gray-100">I</button>
+          </div>
+
+          <button id="btn-apply-global" class="w-full px-2.5 py-1.5 text-xs font-medium bg-gray-100 text-gray-800 rounded hover:bg-gray-200">Apply Font & Size to All 8</button>
+        </div>
+      </div>
+
+      <hr class="border-gray-200" />
+
+      <!-- Board Controls -->
+      <div>
+        <h2 class="text-xs font-bold uppercase tracking-wider text-gray-500 mb-2">Board Settings</h2>
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between">
+            <label class="text-xs text-gray-600">Board Background</label>
+            <input id="ctrl-board-bg" type="color" value="#e5e7eb" class="w-10 h-7 border border-gray-300 rounded p-0.5 cursor-pointer" />
+          </div>
+          <button id="btn-reset-layout" class="w-full px-2.5 py-1.5 text-xs font-medium bg-gray-100 text-gray-700 rounded hover:bg-gray-200">Reset Layout & Captions</button>
+        </div>
+      </div>
+
+      <p class="text-[11px] text-gray-400 leading-relaxed mt-auto">
+        Tip: In the browser Print dialog, uncheck <strong>Headers and footers</strong> under More settings if your browser still adds URL/date text.
+      </p>
+    </aside>
+  </div>
+
+  <!-- Hidden File Inputs -->
+  <input id="file-single" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" />
+  <input id="file-multi" type="file" accept="image/png,image/jpeg,image/webp" multiple class="hidden" />
+
+  <script>
+    const STORAGE_KEY = 'polaroid_board_a4_v1';
+    const FRAME_COUNT = 8;
+
+    const createDefaultFrame = () => ({
+      img: null,
+      zoom: 100,
+      x: 0,
+      y: 0,
+      caption: '',
+      font: "'Caveat', cursive",
+      fontSize: 16,
+      color: '#1f2937',
+      align: 'center',
+      lineHeight: 1.15,
+      bold: false,
+      italic: false,
+      captionY: 0,
+      natW: 0,
+      natH: 0
+    });
+
+    let state = {
+      boardBg: '#e5e7eb',
+      frames: Array.from({ length: FRAME_COUNT }, createDefaultFrame)
+    };
+
+    let selectedIndex = 0;
+    let history = [];
+    let historyIndex = -1;
+
+    const boardEl = document.getElementById('a4-board');
+    const fileSingle = document.getElementById('file-single');
+    const fileMulti = document.getElementById('file-multi');
+
+    function saveToStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.warn('LocalStorage quota exceeded.');
+      }
+    }
+
+    function pushHistory() {
+      history = history.slice(0, historyIndex + 1);
+      history.push(JSON.stringify(state));
+      if (history.length > 30) history.shift();
+      historyIndex = history.length - 1;
+      updateUndoRedoButtons();
+      saveToStorage();
+    }
+
+    function updateUndoRedoButtons() {
+      document.getElementById('btn-undo').disabled = historyIndex <= 0;
+      document.getElementById('btn-redo').disabled = historyIndex >= history.length - 1;
+    }
+
+    function loadFromStorage() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.frames) && parsed.frames.length === FRAME_COUNT) {
+            state = parsed;
+          }
+        }
+      } catch (e) {}
+      history = [JSON.stringify(state)];
+      historyIndex = 0;
+      updateUndoRedoButtons();
+    }
+
+    function applyBoardBg() {
+      document.documentElement.style.setProperty('--board-bg', state.boardBg);
+      document.getElementById('ctrl-board-bg').value = state.boardBg;
+    }
+
+    function renderBoard() {
+      applyBoardBg();
+      boardEl.innerHTML = '';
+
+      state.frames.forEach((frame, idx) => {
+        const card = document.createElement('div');
+        card.className = 'polaroid' + (idx === selectedIndex ? ' selected' : '');
+        card.dataset.index = idx;
+
+        // Photo area
+        const photoArea = document.createElement('div');
+        photoArea.className = 'photo-area';
+
+        if (frame.img) {
+          const img = document.createElement('img');
+          img.src = frame.img;
+          img.alt = `Polaroid ${idx + 1}`;
+          positionImage(img, frame, photoArea);
+          photoArea.appendChild(img);
+        } else {
+          const ph = document.createElement('div');
+          ph.className = 'photo-placeholder';
+          ph.innerHTML = `<span class="font-medium text-gray-500">Drop photo</span><span>or click to upload</span>`;
+          photoArea.appendChild(ph);
+        }
+
+        // Click to select / upload
+        photoArea.addEventListener('click', (e) => {
+          e.stopPropagation();
+          selectFrame(idx);
+          if (!frame.img) {
+            fileSingle.click();
+          }
+        });
+
+        // Drag to pan inside photo area
+        let isDragging = false, startX = 0, startY = 0, initX = 0, initY = 0;
+        photoArea.addEventListener('mousedown', (e) => {
+          if (!frame.img) return;
+          isDragging = true;
+          startX = e.clientX;
+          startY = e.clientY;
+          initX = frame.x;
+          initY = frame.y;
+          selectFrame(idx);
+          e.preventDefault();
+        });
+
+        window.addEventListener('mousemove', (e) => {
+          if (!isDragging || selectedIndex !== idx) return;
+          frame.x = Math.max(-200, Math.min(200, Math.round(initX + (e.clientX - startX))));
+          frame.y = Math.max(-200, Math.min(200, Math.round(initY + (e.clientY - startY))));
+          const img = photoArea.querySelector('img');
+          if (img) positionImage(img, frame, photoArea);
+          syncSidebar();
+        });
+
+        window.addEventListener('mouseup', () => {
+          if (isDragging) {
+            isDragging = false;
+            pushHistory();
+          }
+        });
+
+        // File drag & drop
+        card.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          card.classList.add('drag-over');
+        });
+        card.addEventListener('dragleave', () => card.classList.remove('drag-over'));
+        card.addEventListener('drop', (e) => {
+          e.preventDefault();
+          card.classList.remove('drag-over');
+          const file = e.dataTransfer.files[0];
+          if (file && file.type.startsWith('image/')) {
+            loadImageIntoFrame(file, idx);
+          }
+        });
+
+        // Caption area
+        const captionArea = document.createElement('div');
+        captionArea.className = 'caption-area';
+
+        const captionInput = document.createElement('textarea');
+        captionInput.className = 'caption-input';
+        captionInput.rows = 2;
+        captionInput.placeholder = 'Write caption...';
+        captionInput.value = frame.caption;
+        applyCaptionStyle(captionInput, frame);
+
+        captionInput.addEventListener('focus', () => selectFrame(idx, false));
+        captionInput.addEventListener('input', () => {
+          frame.caption = captionInput.value;
+          saveToStorage();
+        });
+        captionInput.addEventListener('blur', () => pushHistory());
+
+        captionArea.appendChild(captionInput);
+        card.appendChild(photoArea);
+        card.appendChild(captionArea);
+        card.addEventListener('click', () => selectFrame(idx));
+
+        boardEl.appendChild(card);
+      });
+
+      syncSidebar();
+      requestAnimationFrame(refreshAllImages);
+    }
+
+    function positionImage(img, frame, container) {
+      const cw = container.clientWidth || 200;
+      const ch = container.clientHeight || 200;
+      const nw = frame.natW || img.naturalWidth || 1;
+      const nh = frame.natH || img.naturalHeight || 1;
+
+      const scaleCover = Math.max(cw / nw, ch / nh);
+      const scale = scaleCover * (frame.zoom / 100);
+      img.style.width = `${nw * scale}px`;
+      img.style.height = `${nh * scale}px`;
+      img.style.transform = `translate(calc(-50% + ${frame.x}px), calc(-50% + ${frame.y}px))`;
+    }
+
+    function refreshAllImages() {
+      document.querySelectorAll('.polaroid').forEach((card, idx) => {
+        const photoArea = card.querySelector('.photo-area');
+        const img = photoArea.querySelector('img');
+        if (img && state.frames[idx].img) {
+          positionImage(img, state.frames[idx], photoArea);
+        }
+      });
+    }
+
+    function applyCaptionStyle(el, frame) {
+      el.style.fontFamily = frame.font;
+      el.style.fontSize = `${frame.fontSize}px`;
+      el.style.color = frame.color;
+      el.style.textAlign = frame.align;
+      el.style.lineHeight = frame.lineHeight;
+      el.style.fontWeight = frame.bold ? '700' : '400';
+      el.style.fontStyle = frame.italic ? 'italic' : 'normal';
+      el.style.transform = `translateY(${frame.captionY}px)`;
+    }
+
+    function selectFrame(idx, rehighlight = true) {
+      selectedIndex = idx;
+      if (rehighlight) {
+        document.querySelectorAll('.polaroid').forEach((el, i) => {
+          el.classList.toggle('selected', i === idx);
+        });
+      }
+      syncSidebar();
+    }
+
+    function syncSidebar() {
+      const f = state.frames[selectedIndex];
+      document.getElementById('selected-label').textContent = `Frame #${selectedIndex + 1}`;
+      document.getElementById('ctrl-zoom').value = f.zoom;
+      document.getElementById('val-zoom').textContent = `${f.zoom}%`;
+      document.getElementById('ctrl-x').value = f.x;
+      document.getElementById('val-x').textContent = `${f.x}px`;
+      document.getElementById('ctrl-y').value = f.y;
+      document.getElementById('val-y').textContent = `${f.y}px`;
+      document.getElementById('ctrl-font').value = f.font;
+      document.getElementById('ctrl-font-size').value = f.fontSize;
+      document.getElementById('ctrl-font-color').value = f.color;
+      document.getElementById('ctrl-line-height').value = f.lineHeight;
+      document.getElementById('ctrl-caption-y').value = f.captionY;
+
+      document.querySelectorAll('.align-btn').forEach(btn => {
+        const active = btn.dataset.align === f.align;
+        btn.classList.toggle('bg-gray-900', active);
+        btn.classList.toggle('text-white', active);
+      });
+      const boldBtn = document.getElementById('btn-bold');
+      boldBtn.classList.toggle('bg-gray-900', f.bold);
+      boldBtn.classList.toggle('text-white', f.bold);
+      const italicBtn = document.getElementById('btn-italic');
+      italicBtn.classList.toggle('bg-gray-900', f.italic);
+      italicBtn.classList.toggle('text-white', f.italic);
+    }
+
+    function loadImageIntoFrame(file, idx) {
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          state.frames[idx].img = ev.target.result;
+          state.frames[idx].natW = img.naturalWidth;
+          state.frames[idx].natH = img.naturalHeight;
+          state.frames[idx].zoom = 100;
+          state.frames[idx].x = 0;
+          state.frames[idx].y = 0;
+          pushHistory();
+          renderBoard();
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // Event Bindings
+    window.addEventListener('resize', refreshAllImages);
+
+    fileSingle.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (file) loadImageIntoFrame(file, selectedIndex);
+      e.target.value = '';
+    });
+
+    fileMulti.addEventListener('change', (e) => {
+      const files = Array.from(e.target.files).slice(0, FRAME_COUNT);
+      files.forEach((file, i) => loadImageIntoFrame(file, i));
+      e.target.value = '';
+    });
+
+    document.getElementById('btn-upload-multi').onclick = () => fileMulti.click();
+    document.getElementById('btn-replace').onclick = () => fileSingle.click();
+    document.getElementById('btn-frame-upload').onclick = () => fileSingle.click();
+
+    document.getElementById('btn-frame-remove').onclick = () => {
+      state.frames[selectedIndex].img = null;
+      state.frames[selectedIndex].zoom = 100;
+      state.frames[selectedIndex].x = 0;
+      state.frames[selectedIndex].y = 0;
+      pushHistory();
+      renderBoard();
+    };
+
+    document.getElementById('btn-clear-all').onclick = () => {
+      if (confirm('Clear all 8 photos from the board?')) {
+        state.frames.forEach(f => { f.img = null; f.zoom = 100; f.x = 0; f.y = 0; });
+        pushHistory();
+        renderBoard();
+      }
+    };
+
+    document.getElementById('btn-reset-pos').onclick = () => {
+      const f = state.frames[selectedIndex];
+      f.zoom = 100; f.x = 0; f.y = 0;
+      pushHistory();
+      renderBoard();
+    };
+
+    document.getElementById('btn-reset-layout').onclick = () => {
+      if (confirm('Reset entire board layout and all captions?')) {
+        state = { boardBg: '#e5e7eb', frames: Array.from({ length: FRAME_COUNT }, createDefaultFrame) };
+        pushHistory();
+        renderBoard();
+      }
+    };
+
+    ['zoom', 'x', 'y'].forEach(prop => {
+      document.getElementById(`ctrl-${prop}`).addEventListener('input', (e) => {
+        const val = Number(e.target.value);
+        state.frames[selectedIndex][prop] = val;
+        document.getElementById(`val-${prop}`).textContent = prop === 'zoom' ? `${val}%` : `${val}px`;
+        refreshAllImages();
+        saveToStorage();
+      });
+      document.getElementById(`ctrl-${prop}`).addEventListener('change', pushHistory);
+    });
+
+    function updateSelectedCaption(fn) {
+      fn(state.frames[selectedIndex]);
+      const card = document.querySelector(`.polaroid[data-index="${selectedIndex}"]`);
+      if (card) applyCaptionStyle(card.querySelector('.caption-input'), state.frames[selectedIndex]);
+      syncSidebar();
+      pushHistory();
+    }
+
+    document.getElementById('ctrl-font').onchange = (e) => updateSelectedCaption(f => f.font = e.target.value);
+    document.getElementById
