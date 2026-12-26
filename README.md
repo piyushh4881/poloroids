@@ -1,63 +1,33 @@
-# A4 Polaroid Board
+# Memory Card
 
-A self-contained, browser-based **A4 Landscape (297 × 210 mm)** Polaroid collage editor with 8 independently editable frames in a 4 × 2 grid, inline handwritten captions, live image positioning, and print-ready exports.
+Made for printing your own Polaroids at a print shop. Print on A4 colour paper, glossy or matte (glossy recommended), cut them out and use them as you like. I keep mine as my back cover.
 
-Built by **Piyush Raval** ([@piyushh4881](https://github.com/piyushh4881))
-
----
+Made by [Piyush](https://github.com/piyushh4881).
 
 ## Features
+- 8 Polaroid frames (4 × 2) on an A4 landscape board
+- Add photos (JPG, PNG, WebP) by clicking or dragging, then zoom and reposition them
+- Editable captions with handwritten fonts, sizes, colours and alignment
+- Undo, redo and autosave in your browser
+- Export as PNG, JPG or PDF, or print directly
 
-- **Exact A4 Landscape Canvas:** Maintains a 297 × 210 mm (`1.414:1`) aspect ratio centered in the workspace with a customizable board background.
-- **8 Independent Polaroid Frames (4 × 2 Grid):** Equal spacing, consistent margins, and white Polaroid borders with dedicated caption space underneath each photo.
-- **Image Management:**
-  - Drag and drop photos directly onto any frame (JPG, JPEG, PNG, WebP).
-  - Click an empty frame to upload, or use **Upload Multiple** to populate all 8 frames at once.
-  - Replace or remove individual images without affecting the frame.
-- **Image Positioning:**
-  - Drag directly inside a frame to pan.
-  - Adjust Zoom (`100%–300%`), Horizontal (`X`), and Vertical (`Y`) offsets via the sidebar, or reset positioning with one click.
-- **Handwritten Caption Editor:**
-  - Click beneath any photo to type multiline captions inline.
-  - Google Fonts support: `Caveat` (default), `Patrick Hand`, `Kalam`, `Shadows Into Light`, and `Inter`.
-  - Customize font family, size, color, alignment, line height, bold, italic, and vertical offset per frame.
-  - **Apply Font & Size to All 8** for uniform board typography.
-- **State Persistence:** Built-in Undo/Redo stack and automatic `localStorage` saving/restoration.
-- **Export & Print System:**
-  - **A4 PDF:** High-resolution (`scale: 3`) capture placed at exact `297 × 210 mm` landscape dimensions via `jsPDF`.
-  - **PNG / JPG:** High-resolution raster exports via `html2canvas`.
-  - **Print:** Uses `@page { size: A4 landscape; margin: 0; }` and `@media print` to hide all toolbars, sidebars, and footer credits.
+## How to use
+1. Open `memory_card.html` in a modern browser. No installation is needed.
+2. Add your photos and captions.
+3. Click **PDF** and take the file to your print shop.
 
----
+An internet connection is needed to load the fonts and the PDF library.
 
-## Quick Start
+## Print shop instructions
+- Paper: A4 colour, glossy (recommended) or matte
+- Orientation: landscape
+- Scale: 100% / actual size (do not use "fit to page")
 
-1. Save the HTML code as `polaroid-board.html` (or `index.html`).
-2. Double-click the file to open it in any modern browser (Chrome, Edge, Brave, Firefox, or Safari).
-3. An internet connection is only required on first load to fetch Google Fonts, Tailwind CSS, `html2canvas`, and `jsPDF` from CDNs. No backend, account, or build step is needed.
+## Cutting
+Cut along the edges of the white frames. Each Polaroid is about 6.5 × 9.2 cm when printed at 100%, so measure your space first if it has to fit something like a back cover.
 
----
+## Privacy
+Your photos are processed and saved in your browser. The app does not upload them.
 
-## Printing Without Extra Text
-
-The app hides its own toolbar, sidebar, and credit footer automatically during printing. If your browser still prints the page title, file path, or date at the top/bottom:
-
-1. In the Print dialog, click **More settings**.
-2. Uncheck **Headers and footers**.
-3. Set **Layout** to **Landscape** and **Paper size** to **A4**.
-
----
-
-## Tech Stack
-
-- **HTML5 / CSS3 / Vanilla JavaScript** (single self-contained file)
-- [Tailwind CSS](https://tailwindcss.com/) (CDN)
-- [Google Fonts](https://fonts.google.com/) (`Caveat`, `Patrick Hand`, `Kalam`, `Shadows Into Light`, `Inter`)
-- [html2canvas](https://html2canvas.hertzen.com/)
-- [jsPDF](https://github.com/parallax/jsPDF)
-
----
-
-## Author
-
-**Piyush Raval** — [@piyushh4881](https://github.com/piyushh4881)
+## Built with
+HTML, CSS, JavaScript, Canvas and [jsPDF](https://github.com/parallax/jsPDF).
