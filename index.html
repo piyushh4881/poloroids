@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Memory Card</title>
+<link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Special+Elite&family=Caveat:wght@400;700&family=Kalam:wght@400;700&family=Patrick+Hand&family=Shadows+Into+Light&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:14px system-ui,sans-serif;background:#c9cdd3;color:#1c2026;display:grid;grid-template:auto 1fr/1fr 270px;height:100vh}
+header{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;padding:8px;background:#fff}
+button,select,input,textarea{font:inherit}
+button{padding:5px 10px;border:1px solid #b8bec6;border-radius:5px;background:#fff;cursor:pointer}
+main{display:flex;align-items:center;justify-content:center;padding:20px;min-height:0;container-type:size}
+#board{width:min(100cqw,141.43cqh);aspect-ratio:297/210;box-shadow:0 4px 18px #0004;touch-action:none}
+aside{background:#fff;padding:12px;overflow:auto}
+label{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:7px 0}
+label>*{width:140px}textarea{width:100%;height:70px}h2{font-size:14px;margin:14px 0 4px}
+#printimg{display:none}
+@media(max-width:800px){body{display:block;height:auto}main{height:70vw}}
+
+/* typewriter + futurist brutalism: interface only */
+:root{--ink:#000;--paper:#f2f2ec;--hot:#ff4b00;--blue:#1b2cff}
+body{font:14px "Courier Prime","Courier New",monospace;color:var(--ink);background:#bdbdb5;grid-template:auto 1fr auto/1fr 290px}
+header{background:var(--paper);border-bottom:4px solid var(--ink);gap:10px;padding:10px 14px 14px}
+h1{flex-basis:100%;margin:0;font:34px/1 "Special Elite","Courier New",monospace;text-transform:uppercase;transform:skewX(-10deg);background:repeating-linear-gradient(90deg,var(--hot) 0 18px,transparent 18px 26px) bottom/100% 6px no-repeat;padding-bottom:12px}
+button,select,input:not([type=range],[type=color]),textarea{font-family:inherit;border:2px solid var(--ink);border-radius:0;background:#fff;color:var(--ink)}
+button{font-weight:700;box-shadow:4px 4px 0 var(--ink)}
+button:hover{background:var(--hot)}
+button:active{transform:translate(4px,4px);box-shadow:none}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+input[type=range]{accent-color:var(--hot)}
+aside{background:var(--paper);border-left:4px solid var(--ink)}
+h2{font:18px "Special Elite","Courier New",monospace;background:var(--ink);color:var(--paper);padding:4px 8px;margin:18px 0 8px}
+#which{font-size:16px;border-bottom:4px solid var(--hot)}
+#board{box-shadow:10px 10px 0 var(--ink);outline:3px solid var(--ink)}
+dialog{font-family:inherit;border:4px solid var(--ink);box-shadow:8px 8px 0 var(--hot)}
+footer{grid-column:1/-1;background:var(--ink);color:var(--paper);padding:8px 14px;border-top:4px solid var(--hot)}
+footer a{color:var(--paper);font-weight:700;overflow-wrap:anywhere}
+@media(max-width:800px){aside{border-left:0;border-top:4px solid var(--ink)}}
+@page{size:A4 landscape;margin:0}
+@media print{body{display:block!important;margin:0;height:auto;background:#fff}body>*{display:none!important}#printimg{display:block!important;width:297mm;height:209.8mm}}
+</style></head><body>
+<header>
+<h1>Memory Card</h1>
+<button data-a="many">Upload photos</button><button data-a="one">Replace selected</button><button data-a="remove">Remove photo</button><button data-a="clear">Clear photos</button><button data-a="reset">Reset board</button><button data-a="undo">Undo</button><button data-a="redo">Redo</button><button data-a="png">PNG</button><button data-a="jpg">JPG</button><button data-a="pdf">PDF</button><button data-a="print">Print preview</button>
+</header>
+<main><canvas id="board" width="1754" height="1240" aria-label="A4 landscape board with 8 Polaroids"></canvas></main>
+<aside>
+<strong id="which"></strong>
+<h2>Photo</h2>
+<label>Zoom<input type="range" id="zoom" min="1" max="4" step=".01"></label>
+<label>Horizontal<input type="range" id="x" min="-1" max="1" step=".01"></label>
+<label>Vertical<input type="range" id="y" min="-1" max="1" step=".01"></label>
+<button data-a="center">Reset position</button>
+<h2>Caption</h2>
+<textarea id="text" aria-label="Caption text" placeholder="Write a caption"></textarea>
+<label>Font<select id="font"><option>Caveat</option><option>Patrick Hand</option><option>Kalam</option><option>Shadows Into Light</option></select></label>
+<label>Size (pt)<input type="number" id="size" min="6" max="48"></label>
+<label>Color<input type="color" id="color"></label>
+<label>Align<select id="align"><option>left</option><option>center</option><option>right</option></select></label>
+<label>Line spacing<input type="range" id="lh" min=".8" max="2" step=".05"></label>
+<label>Move up/down<input type="range" id="dy" min="-6" max="6" step=".2"></label>
+<label>Weight<select id="weight"><option value="400">Regular</option><option value="700">Bold</option></select></label>
+<label>Italic<select id="style"><option value="normal">Off</option><option value="italic">On</option></select></label>
+<button data-a="all">Apply text style to all 8</button>
+<h2>Board</h2>
+<label>Background<input type="color" id="bg"></label>
+<p>A4 landscape, 297 × 210 mm</p>
+<p id="status" role="status"></p>
+</aside>
+<footer>Made by Piyush · <a href="https://github.com/piyushh4881" target="_blank" rel="noopener noreferrer">github.com/piyushh4881</a></footer>
+<input type="file" id="file" accept="image/jpeg,image/png,image/webp" hidden>
+<img id="printimg" alt="">
+<dialog id="ask"><form method="dialog"><p>This affects all 8 frames. You can undo it.</p><button value="">Cancel</button> <button value="yes">Continue</button></form></dialog>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+const $=id=>document.getElementById(id), cv=$('board');
+// Layout in millimetres. Edit these to match your design.
+const M=10,G=6,B=4,PH=66,W=(297-2*M-3*G)/4,H=(210-2*M-G)/2;
+const STYLE=['font','size','color','align','lh','dy','weight','style'], PHOTO=['zoom','x','y'];
+const frame=()=>({img:null,zoom:1,x:0,y:0,text:'',font:'Caveat',size:16,color:'#23262b',align:'center',lh:1,dy:0,weight:'400',style:'normal'});
+const fresh=()=>({bg:'#e4e5e7',f:Array.from({length:8},frame)});
+let S=fresh(),sel=0,images={},cache={},hist=[],hi=0,over=-1,db,timer;
+const pos=i=>({x:M+(i%4)*(W+G),y:M+(i>>2)*(H+G)});
+
+function img(id){if(!cache[id]){const im=new Image();im.onload=draw;im.src=images[id];cache[id]=im}return cache[id]}
+function wrap(c,text,max){const out=[];for(const para of text.split('\n')){let line='';for(const word of para.split(' ')){const t=line?line+' '+word:word;if(c.measureText(t).width<=max){line=t;continue}if(line)out.push(line);line='';for(const ch of word){if(c.measureText(line+ch).width>max){out.push(line);line=''}line+=ch}}out.push(line)}return out}
+function paint(c,k,ui){
+  c.setTransform(k,0,0,k,0,0);c.fillStyle=S.bg;c.fillRect(0,0,297,210);
+  c.imageSmoothingQuality='high';
+  S.f.forEach((f,i)=>{
+    const {x,y}=pos(i),pw=W-2*B;
+    c.save();c.shadowColor='#0003';c.shadowBlur=2*k;c.shadowOffsetY=.7*k;c.fillStyle='#fff';c.fillRect(x,y,W,H);c.restore();
+    c.save();c.beginPath();c.rect(x+B,y+B,pw,PH);c.clip();c.fillStyle='#eceef0';c.fill();
+    const im=f.img&&img(f.img);
+    if(im&&im.naturalWidth){const s=Math.max(pw/im.naturalWidth,PH/im.naturalHeight)*f.zoom,w=im.naturalWidth*s,h=im.naturalHeight*s;
+      c.drawImage(im,x+B-(w-pw)*(1+ +f.x)/2,y+B-(h-PH)*(1+ +f.y)/2,w,h)}
+    else if(ui){c.fillStyle='#777';c.font='3.5px system-ui';c.textAlign='center';c.fillText('Click or drop a photo',x+W/2,y+B+PH/2)}
+    c.restore();
+    const top=y+B+PH+1,ch=H-B-PH-2;
+    let fs=f.size*.3528,lines;
+    do{c.font=`${f.style} ${f.weight} ${fs}px "${f.font}", cursive`;lines=wrap(c,f.text,pw);if(lines.length*fs*f.lh<=ch)break;fs*=.95}while(fs>.5);
+    c.save();c.beginPath();c.rect(x+B,top,pw,ch);c.clip();c.fillStyle=f.color;c.textAlign=f.align;c.textBaseline='middle';
+    const tx=x+B+(f.align=='left'?0:f.align=='right'?pw:pw/2),lh=fs*f.lh,start=top+(ch-lines.length*lh)/2+lh/2+ +f.dy;
+    lines.forEach((l,n)=>c.fillText(l,tx,start+n*lh));c.restore();
+    if(ui&&(i==sel||i==over)){c.strokeStyle='#1769e0';c.lineWidth=i==over?1.6:.8;c.strokeRect(x-1,y-1,W+2,H+2)}
+  });
+}
+function draw(){paint(cv.getContext('2d'),cv.width/297,true)}
+function sync(){const f=S.f[sel];$('which').textContent=`Polaroid ${sel+1} of 8`;[...STYLE,...PHOTO,'text'].forEach(k=>$(k).value=f[k]);$('bg').value=S.bg;draw()}
+function save(){clearTimeout(timer);timer=setTimeout(()=>{if(!db)return;const used={};S.f.forEach(f=>f.img&&(used[f.img]=images[f.img]));
+  const t=db.transaction('p','readwrite');t.objectStore('p').put({S,images:used},1);
+  t.oncomplete=()=>$('status').textContent='Saved in this browser';t.onabort=()=>$('status').textContent='Could not save. Browser storage may be full.'},300)}
+function commit(){const j=JSON.stringify(S);if(j!==hist[hi]){hist=hist.slice(0,hi+1);hist.push(j);hi++;save()}}
+function go(d){if(!hist[hi+d])return;hi+=d;S=JSON.parse(hist[hi]);sync();save()}
+
+async function add(files,start){
+  files=[...files].filter(f=>/^image\/(jpeg|png|webp)$/.test(f.type));
+  if(!files.length){$('status').textContent='Use a JPG, PNG or WebP image.';return}
+  let order=[...Array(8).keys()];
+  if(start!=null)order=order.slice(start);else order.sort((a,b)=>!!S.f[a].img-!!S.f[b].img);
+  for(let n=0;n<Math.min(files.length,order.length);n++){
+    const url=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(files[n])});
+    const id=Date.now()+'-'+n;images[id]=url;await img(id).decode().catch(()=>{});
+    Object.assign(S.f[order[n]],{img:id,zoom:1,x:0,y:0});
+  }
+  sync();commit();
+}
+let target=null;
+function pick(many){target=many?null:sel;$('file').multiple=many;$('file').value='';$('file').click()}
+$('file').onchange=e=>add(e.target.files,target);
+
+function hit(e){const r=cv.getBoundingClientRect(),mx=(e.clientX-r.left)/r.width*297,my=(e.clientY-r.top)/r.height*210;
+  const i=S.f.findIndex((_,i)=>{const p=pos(i);return mx>=p.x&&mx<=p.x+W&&my>=p.y&&my<=p.y+H});
+  return{i,mx,my,photo:i>=0&&my<pos(i).y+B+PH}}
+let drag=null;
+cv.onpointerdown=e=>{const h=hit(e);if(h.i<0)return;sel=h.i;sync();drag={...h,fx:+S.f[sel].x,fy:+S.f[sel].y,moved:false};cv.setPointerCapture(e.pointerId)};
+cv.onpointermove=e=>{if(!drag||!drag.photo||!S.f[sel].img)return;const h=hit(e),f=S.f[sel],im=img(f.img),pw=W-2*B;
+  const s=Math.max(pw/im.naturalWidth,PH/im.naturalHeight)*f.zoom,ox=im.naturalWidth*s-pw,oy=im.naturalHeight*s-PH,dx=h.mx-drag.mx,dy=h.my-drag.my;
+  if(Math.hypot(dx,dy)>1)drag.moved=true;const clamp=v=>Math.max(-1,Math.min(1,v));
+  if(ox>.01)f.x=clamp(drag.fx-2*dx/ox);if(oy>.01)f.y=clamp(drag.fy-2*dy/oy);sync()};
+cv.onpointercancel=()=>drag=null;
+cv.onpointerup=()=>{if(!drag)return;if(drag.photo&&!S.f[sel].img&&!drag.moved)pick(false);else if(!drag.photo)$('text').focus();drag=null;commit()};
+cv.ondblclick=e=>{if(hit(e).photo&&S.f[sel].img)pick(false)};
+document.ondragover=e=>{e.preventDefault();over=e.target===cv?hit(e).i:-1;draw()};
+document.ondragleave=e=>{if(!e.relatedTarget){over=-1;draw()}};
+document.ondrop=e=>{e.preventDefault();const i=e.target===cv?hit(e).i:-1;over=-1;draw();if(i>=0){sel=i;add(e.dataTransfer.files,i)}};
+
+[...STYLE,...PHOTO,'text','bg'].forEach(k=>{const el=$(k);el.oninput=()=>{if(k=='bg')S.bg=el.value;else S.f[sel][k]=['size','zoom','x','y','lh','dy'].includes(k)?Math.max(k=='size'?6:-99,+el.value):el.value;draw()};el.onchange=()=>{commit();draw()}});
+
+const confirmAll=()=>new Promise(r=>{const d=$('ask');d.returnValue='';d.showModal();d.onclose=()=>r(d.returnValue=='yes')});
+function render(){const c=document.createElement('canvas');c.width=3508;c.height=2480;paint(c.getContext('2d'),3508/297,false);return c}
+function download(url,name){const a=document.createElement('a');a.href=url;a.download=name;a.click()}
+async function act(a){
+  if(a=='many')pick(true);if(a=='one')pick(false);
+  if(a=='remove')S.f[sel].img=null;
+  if(a=='center')Object.assign(S.f[sel],{zoom:1,x:0,y:0});
+  if(a=='all')S.f.forEach(f=>STYLE.forEach(k=>f[k]=S.f[sel][k]));
+  if(a=='clear'&&await confirmAll())S.f.forEach(f=>f.img=null);
+  if(a=='reset'&&await confirmAll())S=fresh();
+  if(a=='undo')return go(-1);if(a=='redo')return go(1);
+  if(['png','jpg','pdf','print'].includes(a)){
+    await document.fonts.ready;const c=render();
+    if(a=='png')c.toBlob(b=>download(URL.createObjectURL(b),'memory-card.png'));
+    if(a=='jpg')c.toBlob(b=>download(URL.createObjectURL(b),'memory-card.jpg'),'image/jpeg',.95);
+    if(a=='pdf'){if(!window.jspdf)return $('status').textContent='PDF tool did not load. Check your connection.';
+      const p=new jspdf.jsPDF({orientation:'landscape',unit:'mm',format:'a4'});p.addImage(c.toDataURL('image/jpeg',.95),'JPEG',0,0,297,210);p.save('memory-card.pdf')}
+    if(a=='print'){const p=$('printimg');p.src=c.toDataURL('image/jpeg',.95);await p.decode();window.print()}
+    return}
+  sync();commit();
+}
+document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>act(b.dataset.a));
+document.onkeydown=e=>{const k=e.key.toLowerCase(),mod=e.ctrlKey||e.metaKey;
+  if(mod&&k=='p'){e.preventDefault();act('print');return}
+  if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
+  if(mod&&(k=='z'||k=='y')){e.preventDefault();go(k=='y'||e.shiftKey?1:-1)}
+  if(k=='delete')act('remove')};
+
+function start(){hist=[JSON.stringify(S)];hi=0;sync();
+  ['Caveat','Patrick Hand','Kalam','Shadows Into Light'].forEach(n=>['400','700'].forEach(w=>document.fonts.load(`${w} 20px "${n}"`).then(draw,()=>{})))}
+try{const q=indexedDB.open('polaroid-board',1);q.onupgradeneeded=()=>q.result.createObjectStore('p');
+  q.onsuccess=()=>{db=q.result;const g=db.transaction('p').objectStore('p').get(1);g.onsuccess=()=>{if(g.result){S=g.result.S;images=g.result.images}start()};g.onerror=start};
+  q.onerror=start}catch(e){start()}
+</script></body></html>
