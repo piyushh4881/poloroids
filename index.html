@@ -85,7 +85,7 @@ aside label>*{width:58%}textarea{width:100%}}
 <p id="status" role="status"></p>
 </aside>
 <footer>Made by Piyush · <a href="https://github.com/piyushh4881" target="_blank" rel="noopener noreferrer">github.com/piyushh4881</a> · <img src="https://hits.sh/github.com/piyushh4881/memory-card.svg?label=views&color=ff4b00" alt="View counter" style="vertical-align:middle" onerror="this.alt='View count unavailable'"></footer>
-<input type="file" id="file" accept="image/jpeg,image/png,image/webp" hidden>
+<input type="file" id="file" accept="image/*,.heic,.heif,.tif,.tiff,.avif" hidden>
 <img id="printimg" alt="">
 <dialog id="ask"><form method="dialog"><p>This affects all 8 frames. You can undo it.</p><button value="">Cancel</button> <button value="yes">Continue</button></form></dialog>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -132,16 +132,32 @@ function save(){clearTimeout(timer);timer=setTimeout(()=>{if(!db)return;const us
 function commit(){const j=JSON.stringify(S);if(j!==hist[hi]){hist=hist.slice(0,hi+1);hist.push(j);hi++;save()}}
 function go(d){if(!hist[hi+d])return;hi+=d;S=JSON.parse(hist[hi]);sync();save()}
 
+const libs={},load=src=>libs[src]||(libs[src]=new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=()=>{delete libs[src];e.remove();no()};document.head.append(e)}));
+const dataURL=blob=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(blob)});
+async function toURL(file){
+  if(/\.(heic|heif)$/i.test(file.name)||/hei[cf]/.test(file.type)){
+    await load('https://cdn.jsdelivr.net/npm/heic-to@1.6.7/dist/iife/heic-to.js');
+    return dataURL(await HeicTo({blob:file,type:'image/jpeg',quality:.95}))}
+  if(/\.tiff?$/i.test(file.name)||file.type=='image/tiff'){
+    await load('https://cdn.jsdelivr.net/npm/utif@3.1.0/UTIF.js');
+    return UTIF.bufferToURI(await file.arrayBuffer())}
+  return dataURL(file)}
 async function add(files,start){
-  files=[...files].filter(f=>/^image\/(jpeg|png|webp)$/.test(f.type));
-  if(!files.length){$('status').textContent='Use a JPG, PNG or WebP image.';return}
+  files=[...files].filter(f=>f.type.startsWith('image/')||/\.(jpe?g|png|webp|gif|bmp|avif|svg|heic|heif|tiff?)$/i.test(f.name));
+  if(!files.length){$('status').textContent='That file is not a supported image.';return}
   let order=[...Array(8).keys()];
   if(start!=null)order=order.slice(start);else order.sort((a,b)=>!!S.f[a].img-!!S.f[b].img);
-  for(let n=0;n<Math.min(files.length,order.length);n++){
-    const url=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(files[n])});
-    const id=Date.now()+'-'+n;images[id]=url;await img(id).decode().catch(()=>{});
-    Object.assign(S.f[order[n]],{img:id,zoom:1,x:0,y:0});
+  const failed=[];let n=0;
+  for(const file of files){
+    if(n>=order.length)break;
+    $('status').textContent=`Opening ${file.name}…`;
+    const id=Date.now()+'-'+n;
+    try{images[id]=await toURL(file);await img(id).decode()}
+    catch(e){delete images[id];delete cache[id];failed.push(file.name);continue}
+    Object.assign(S.f[order[n++]],{img:id,zoom:1,x:0,y:0});
   }
+  const msg=failed.length?`Could not open: ${failed.join(', ')}`:'';
+  $('status').textContent=msg;if(msg)alert(msg);
   sync();commit();
 }
 let target=null;
